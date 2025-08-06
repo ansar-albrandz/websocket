@@ -103,138 +103,77 @@
 ///------------------ wesocket without registration ------------
 
 
-// const express = require('express');
-// const http = require('http');
-// const WebSocket = require('ws');
-
-// const app = express();
-// const server = http.createServer(app);
-// const wss = new WebSocket.Server({ server });
-
-// const PORT = 5001;
-
-// // Map of user WebSocket connections and the driverId they're listening to
-// const subscriptions = new Map(); // userSocket -> driverId
-
-// wss.on('connection', (ws) => {
-//     console.log('🔌 Client connected');
-
-//     ws.on('message', (message) => {
-//         try {
-//             const data = JSON.parse(message);
-
-//             switch (data.type) {
-//                 // 👤 User subscribes to a driver's location
-//                 case 'subscribe':
-//                     subscriptions.set(ws, data.driverId);
-//                     console.log(`👤 User subscribed to driver ${data.driverId}`);
-//                     break;
-
-//                 // 🚗 Driver sends location update
-//                 case 'location_update':
-//                     const { driverId, lat, lng } = data;
-//                     console.log(`📍 Location from driver ${driverId}: ${lat}, ${lng}`);
-
-//                     // Send update to all users subscribed to this driver
-//                     for (const [userSocket, subscribedDriverId] of subscriptions.entries()) {
-//                         if (
-//                             subscribedDriverId === driverId &&
-//                             userSocket.readyState === WebSocket.OPEN
-//                         ) {
-//                             userSocket.send(
-//                                 JSON.stringify({
-//                                     type: 'location_update',
-//                                     driverId,
-//                                     lat,
-//                                     lng,
-//                                 })
-//                             );
-//                         }
-//                     }
-//                     break;
-
-//                 default:
-//                     console.warn(`⚠️ Unknown message type: ${data.type}`);
-//             }
-//         } catch (err) {
-//             console.error('❌ Error parsing message:', err);
-//         }
-//     });
-
-//     ws.on('close', () => {
-//         subscriptions.delete(ws); // Remove from subscriptions if it's a user
-//         console.log('🔌 Client disconnected');
-//     });
-// });
-
-// // Optional HTTP route for testing
-// app.get('/', (req, res) => {
-//     res.send('✅ WebSocket server is running.');
-// });
-
-// server.listen(PORT, () => {
-//     console.log(`🚀 WebSocket server is live on ws://localhost:${PORT}`);
-// });
-
-/// ---------------------- socket.io --------------------
-
 const express = require('express');
 const http = require('http');
-const { Server } = require('socket.io');
+const WebSocket = require('ws');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, {
-  cors: {
-    origin: '*', // Allow cross-origin (you can restrict this)
-  },
-});
+const wss = new WebSocket.Server({ server });
 
-const PORT = 4000;
+const PORT = 5001;
 
-// Store subscriptions: socket.id -> driverId
-const subscriptions = new Map();
+// Map of user WebSocket connections and the driverId they're listening to
+const subscriptions = new Map(); // userSocket -> driverId
 
-io.on('connection', (socket) => {
-  console.log('🔌 Client connected:', socket.id);
+wss.on('connection', (ws) => {
+    console.log('🔌 Client connected');
 
-  // 👤 User subscribes to a driver
-  socket.on('subscribe', (driverId) => {
-    subscriptions.set(socket.id, driverId);
-    console.log(`👤 User (${socket.id}) subscribed to driver ${driverId}`);
-  });
+    ws.on('message', (message) => {
+        try {
+            const data = JSON.parse(message);
 
-  // 🚗 Driver sends location
-  socket.on('location_update', ({ driverId, lat, lng }) => {
-    console.log(`📍 Location from driver ${driverId}: ${lat}, ${lng}`);
+            switch (data.type) {
+                // 👤 User subscribes to a driver's location
+                case 'subscribe':
+                    subscriptions.set(ws, data.driverId);
+                    console.log(`👤 User subscribed to driver ${data.driverId}`);
+                    break;
 
-    // Send update to all sockets subscribed to this driverId
-    for (const [socketId, subscribedDriverId] of subscriptions.entries()) {
-      if (subscribedDriverId === driverId) {
-        const targetSocket = io.sockets.sockets.get(socketId);
-        if (targetSocket) {
-          targetSocket.emit('location_update', {
-            driverId,
-            lat,
-            lng,
-          });
+                // 🚗 Driver sends location update
+                case 'location_update':
+                    const { driverId, lat, lng } = data;
+                    console.log(`📍 Location from driver ${driverId}: ${lat}, ${lng}`);
+
+                    // Send update to all users subscribed to this driver
+                    for (const [userSocket, subscribedDriverId] of subscriptions.entries()) {
+                        if (
+                            subscribedDriverId === driverId &&
+                            userSocket.readyState === WebSocket.OPEN
+                        ) {
+                            userSocket.send(
+                                JSON.stringify({
+                                    type: 'location_update',
+                                    driverId,
+                                    lat,
+                                    lng,
+                                })
+                            );
+                        }
+                    }
+                    break;
+
+                default:
+                    console.warn(`⚠️ Unknown message type: ${data.type}`);
+            }
+        } catch (err) {
+            console.error('❌ Error parsing message:', err);
         }
-      }
-    }
-  });
+    });
 
-  // Clean up on disconnect
-  socket.on('disconnect', () => {
-    subscriptions.delete(socket.id);
-    console.log('🔌 Client disconnected:', socket.id);
-  });
+    ws.on('close', () => {
+        subscriptions.delete(ws); // Remove from subscriptions if it's a user
+        console.log('🔌 Client disconnected');
+    });
 });
 
-// Optional: HTTP test route
+// Optional HTTP route for testing
 app.get('/', (req, res) => {
-  res.send('✅ Socket.IO location server running');
+    res.send('✅ WebSocket server is running.');
 });
 
 server.listen(PORT, () => {
-  console.log(`🚀 Socket.IO server running on http://localhost:${PORT}`);
+    console.log(`🚀 WebSocket server is live on ws://localhost:${PORT}`);
 });
+
+/// ---------------------- socket.io --------------------
